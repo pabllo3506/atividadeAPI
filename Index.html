@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clima com Open-Meteo API</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        background-color: #f0f8ff;
+        text-align: center;
+      }
+      .container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+        background-color: #ffffff;
+        border-radius: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      }
+      .search-box {
+        margin-bottom: 20px;
+      }
+      .search-box input {
+        padding: 10px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+      }
+      .search-box button {
+        padding: 10px 15px;
+        border: none;
+        background-color: #007bff;
+        color: white;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      .weather-info {
+        min-height: 100px;
+      }
+      h2 {
+        margin-bottom: 5px;
+      }
+      p {
+        font-size: 1.2em;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Consulta de Clima</h1>
+      <div class="search-box">
+        <input
+          type="text"
+          id="city-input"
+          placeholder="Digite o nome da cidade"
+        />
+        <button id="search-btn">Pesquisar</button>
+      </div>
+      <div class="weather-info">
+        <h2 id="city-name">...</h2>
+        <p>Temperatura: <span id="temp">...</span></p>
+        <p>Condição: <span id="description">...</span></p>
+      </div>
+    </div>
+
+    <script>
+      // Não é necessária uma chave de API para o Open-Meteo.
+
+      const cityInput = document.getElementById("city-input");
+      const searchBtn = document.getElementById("search-btn");
+
+      searchBtn.addEventListener("click", getCoordinatesAndWeather);
+      cityInput.addEventListener("keypress", (event) => {
+        if (event.key === "Enter") {
+          getCoordinatesAndWeather();
+        }
+      });
+
+      async function getCoordinatesAndWeather() {
+        const cityName = cityInput.value.trim();
+
+        if (cityName === "") {
+          alert("Por favor, digite o nome de uma cidade.");
+          return;
+        }
+
+        try {
+          // 1. Converte o nome da cidade em coordenadas usando a API de Geocodificação do Open-Meteo.
+          const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${cityName}&count=1&language=pt&format=json`;
+          const geoResponse = await fetch(geoUrl);
+          const geoData = await geoResponse.json();
+
+          if (!geoData.results || geoData.results.length === 0) {
+            alert("Cidade não encontrada. Verifique se o nome está correto.");
+            return;
+          }
+
+          const { latitude, longitude, name, country } = geoData.results[0];
+
+          // 2. Usa as coordenadas para buscar os dados do clima.
+          const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&hourly=temperature_2m&timezone=America%2FSao_Paulo&forecast_days=1`;
+          const weatherResponse = await fetch(weatherUrl);
+          const weatherData = await weatherResponse.json();
+
+          const temperature = weatherData.current.temperature_2m;
+          const weatherCode = weatherData.current.weather_code;
+          const description = getWeatherDescription(weatherCode);
+
+          document.getElementById(
+            "city-name"
+          ).textContent = `${name}, ${country}`;
+          document.getElementById("temp").textContent = `${Math.round(
+            temperature
+          )}°C`;
+          document.getElementById("description").textContent = description;
+        } catch (error) {
+          console.error("Erro ao buscar dados:", error);
+          alert("Ocorreu um erro ao carregar os dados. Verifique sua conexão.");
+        }
+      }
+
+      // Helper function to convert weather codes to descriptions
+      function getWeatherDescription(code) {
+        const descriptions = {
+          0: "Céu Limpo",
+          1: "Principalmente Céu Limpo",
+          2: "Parcialmente Nublado",
+          3: "Nublado",
+          45: "Neblina",
+          48: "Neblina Congelante",
+          51: "Chuvisco Leve",
+          53: "Chuvisco Moderado",
+          55: "Chuvisco Denso",
+          56: "Chuvisco Congelante Leve",
+          57: "Chuvisco Congelante Denso",
+          61: "Chuva Leve",
+          63: "Chuva Moderada",
+          65: "Chuva Intensa",
+          66: "Chuva Congelante Leve",
+          67: "Chuva Congelante Intensa",
+          71: "Neve Leve",
+          73: "Neve Moderada",
+          75: "Neve Intensa",
+          77: "Grãos de Neve",
+          80: "Pancadas de Chuva Leve",
+          81: "Pancadas de Chuva Moderada",
+          82: "Pancadas de Chuva Violenta",
+          85: "Pancadas de Neve Leve",
+          86: "Pancadas de Neve Intensa",
+          95: "Trovoada",
+          96: "Trovoada com Granizo Leve",
+          99: "Trovoada com Granizo Forte",
+        };
+        return descriptions[code] || "Desconhecido";
+      }
+    </script>
+  </body>
+</html>
